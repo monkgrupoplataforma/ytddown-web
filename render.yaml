@@ -1,0 +1,7 @@
+services:
+  - type: web
+    name: ytdown-web
+    runtime: docker
+    plan: free
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /

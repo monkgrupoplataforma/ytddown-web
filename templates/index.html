@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>ytdown · Downloader</title>
+  <style>
+    :root { --bg:#0f1115; --card:#1a1d26; --accent:#5b8cff; --accent2:#28c76f; --text:#e6e8ee; --muted:#8b90a0; }
+    * { box-sizing: border-box; }
+    body { margin:0; font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+           background: var(--bg); color: var(--text); min-height:100vh;
+           display:flex; align-items:center; justify-content:center; padding:20px; }
+    .card { background: var(--card); border:1px solid #262a36; border-radius:16px;
+            padding:32px; width:100%; max-width:480px; box-shadow:0 12px 40px rgba(0,0,0,.4); }
+    h1 { margin:0 0 4px; font-size:24px; }
+    p.sub { margin:0 0 24px; color:var(--muted); font-size:14px; }
+    label { display:block; font-size:13px; color:var(--muted); margin-bottom:8px; }
+    input { width:100%; padding:12px 14px; border-radius:10px; border:1px solid #303543;
+            background:#12141b; color:var(--text); font-size:15px; outline:none; }
+    input:focus { border-color: var(--accent); }
+    .btns { display:flex; gap:12px; margin-top:20px; }
+    button { flex:1; padding:13px; border:none; border-radius:10px; font-size:15px; font-weight:600;
+             cursor:pointer; color:#fff; transition:opacity .15s, transform .05s; }
+    button:active { transform: translateY(1px); }
+    button:disabled { opacity:.5; cursor:not-allowed; }
+    .mp4 { background: var(--accent); }
+    .mp3 { background: var(--accent2); }
+    #status { margin-top:20px; text-align:center; font-size:14px; min-height:20px; }
+    .spinner { display:inline-block; width:14px; height:14px; border:2px solid rgba(255,255,255,.3);
+               border-top-color:#fff; border-radius:50%; animation:spin .7s linear infinite; vertical-align:middle; margin-right:8px; }
+    @keyframes spin { to { transform: rotate(360deg); } }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <h1>⬇️ ytdown</h1>
+    <p class="sub">Cole o link e escolha o formato.</p>
+
+    <label for="url">Link do vídeo</label>
+    <input id="url" type="text" placeholder="https://..." autocomplete="off" />
+
+    <div class="btns">
+      <button class="mp4" onclick="baixar('mp4')">Baixar MP4</button>
+      <button class="mp3" onclick="baixar('mp3')">Baixar MP3</button>
+    </div>
+
+    <div id="status"></div>
+  </div>
+
+  <script>
+    const statusEl = document.getElementById("status");
+    const btns = document.querySelectorAll("button");
+
+    function setStatus(html, color) {
+      statusEl.innerHTML = html;
+      statusEl.style.color = color || "var(--muted)";
+    }
+
+    async function baixar(tipo) {
+      const url = document.getElementById("url").value.trim();
+      if (!url) { setStatus("Cole um link!", "#ff6b6b"); return; }
+
+      btns.forEach(b => b.disabled = true);
+      setStatus('<span class="spinner"></span>Baixando... isso pode levar um tempo', "#f5a623");
+
+      try {
+        const resp = await fetch("/api/download", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ url, tipo })
+        });
+
+        if (!resp.ok) {
+          const err = await resp.json().catch(() => ({ error: "Erro desconhecido" }));
+          setStatus("❌ " + (err.error || "Erro ao baixar"), "#ff6b6b");
+          return;
+        }
+
+        // Extrai o nome do arquivo do header
+        const disp = resp.headers.get("Content-Disposition") || "";
+        let filename = "download." + tipo;
+        const m = disp.match(/filename\*?=(?:UTF-8'')?["']?([^"';]+)/i);
+        if (m) filename = decodeURIComponent(m[1]);
+
+        const blob = await resp.blob();
+        const link = document.createElement("a");
+        link.href = URL.createObjectURL(blob);
+        link.download = filename;
+        link.click();
+        URL.revokeObjectURL(link.href);
+
+        setStatus("✅ Download concluído!", "#28c76f");
+      } catch (e) {
+        setStatus("❌ Falha na conexão", "#ff6b6b");
+      } finally {
+        btns.forEach(b => b.disabled = false);
+      }
+    }
+
+    document.getElementById("url").addEventListener("keydown", e => {
+      if (e.key === "Enter") baixar("mp4");
+    });
+  </script>
+</body>
+</html>
